@@ -175,3 +175,20 @@ test("invalid owner destinations fail closed and request query data cannot choos
   const response=await commonAPI(new Request("https://example.test/owner"),{OWNER_STUDIO_URL:destination},"/owner","","fixture_session");assert.equal(response.status,503);assert.equal(response.headers.get("Set-Cookie"),null);assert.equal(response.headers.get("Location"),null);
  }
 });
+
+test("the fictional reference profile has its own card while creator artwork stays in control", async () => {
+  const origin = "https://creator-hub.loftwah.com";
+  const page = (path, site = origin, title = "Mara Quinn", config = {}) =>
+    html(title, "<h1>Profile</h1>", "", "showcase", "daylight", "Ceramics", site, path, site, config).text();
+  const home = await page("/");
+  assert.match(home, /Mara Quinn and the work listed here are fictional/);
+  assert.match(home, /property="og:description" content="Fictional Creator Hub example/);
+  assert.match(home, /href="https:\/\/creator-hub-guestbook.loftwah.com\/"/);
+  assert.equal(home.split(origin + "/brand/mara-quinn-20261215.jpg").length, 3);
+  const custom = await page("/", origin, "Mara Quinn", { shareImage: "https://example.test/custom.png" });
+  assert.match(custom, /https:\/\/example.test\/custom.png/);
+  assert.doesNotMatch(custom, /mara-quinn-20261215|og:image:width/);
+  for (const body of [await page("/owner"), await page("/profiles/another"), await page("/", "https://example.test"), await page("/", origin, "Another profile")]) {
+    assert.doesNotMatch(body, /Creator Hub demo|mara-quinn-20261215|Fictional Creator Hub example/);
+  }
+});
