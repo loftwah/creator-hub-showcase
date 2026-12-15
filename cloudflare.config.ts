@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
   const [db] = root.d1_databases,
     [provider] = root.services;
   const vars = root.vars;
+  const showPostcards: unknown = vars.SHOW_POSTCARD_FORM;
   if (
     root.d1_databases.length !== 1 ||
     !db?.database_id ||
@@ -24,7 +25,7 @@ export default defineConfig(({ mode }) => {
     provider.service !== "creator-hub-guestbook" ||
     vars.PROVIDER_ID !== "guestbook" ||
     vars.PROVIDER_ORIGIN !== "https://creator-hub-guestbook.loftwah.com" ||
-    typeof vars.SHOW_POSTCARD_FORM !== "boolean"
+    typeof showPostcards !== "boolean"
   )
     throw Error(
       "Review the Creator Hub domain, database and paired Guestbook.",
@@ -49,7 +50,7 @@ export default defineConfig(({ mode }) => {
         PROFILE_ORIGIN: bindings.text(vars.PROFILE_ORIGIN),
         PROVIDER_ORIGIN: bindings.text(vars.PROVIDER_ORIGIN),
         PROVIDER_ID: bindings.text(vars.PROVIDER_ID),
-        SHOW_POSTCARD_FORM: bindings.json(vars.SHOW_POSTCARD_FORM),
+        SHOW_POSTCARD_FORM: bindings.json(showPostcards),
         PROVIDER_MOUNT: bindings.text(vars.PROVIDER_MOUNT),
         DB: bindings.d1({ name: db.database_name, id: db.database_id }),
         ITEM_PROVIDER: bindings.worker({ worker: provider.service }),
