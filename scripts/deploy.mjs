@@ -18,6 +18,20 @@ const remote = git(["remote", "get-url", "origin"]);
 const targetConfig = readFileSync("wrangler.jsonc");
 // An independent deployment verifies its own origin, not the operator's.
 const publicOrigin = JSON.parse(targetConfig).vars?.PUBLIC_ORIGIN ?? "";
+const { account_id: accountId, d1_databases: databases } =
+  JSON.parse(targetConfig);
+const [db] = databases;
+if (
+  databases.length !== 1 ||
+  db.binding !== "DB" ||
+  db.database_name !== "creator-hub-showcase" ||
+  !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(db.database_id) ||
+  db.migrations_dir !== "migrations" ||
+  !/^[a-f0-9]{32}$/.test(accountId) ||
+  (process.env.CLOUDFLARE_ACCOUNT_ID &&
+    process.env.CLOUDFLARE_ACCOUNT_ID !== accountId)
+)
+  throw Error("Check the reviewed Showcase account and D1 target.");
 const objectFormat = git(["rev-parse", "--show-object-format"]);
 const files = git(["ls-tree", "-r", "-z", sha])
   .split("\0")
@@ -63,44 +77,35 @@ const unchanged = () => {
     );
   }
 };
+const run = (args) =>
+  execFileSync("pnpm", args, {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      CLOUDFLARE_ACCOUNT_ID: accountId,
+      SHOWCASE_REVIEWED_SHA: sha,
+    },
+  });
 unchanged();
-execFileSync("pnpm", ["check"], { stdio: "inherit" });
-execFileSync("pnpm", ["build"], { stdio: "inherit" });
+run(["check"]);
 unchanged();
-// Apply only this app's forward migrations to its own database before the
-// upload. Without this an independent deployment serves a schema-less app.
-execFileSync(
-  "pnpm",
-  [
-    "wrangler",
-    "d1",
-    "migrations",
-    "apply",
-    "DB",
-    "--remote",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-  ],
-  { stdio: "inherit" },
-);
+run(["build"]);
 unchanged();
-execFileSync(
-  "pnpm",
-  [
-    "wrangler",
-    "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--define",
-    "BUILD_SHA:" + JSON.stringify(sha),
-    "--define",
-    "MANIFEST:" +
-      JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
-  ],
-  { stdio: "inherit" },
-);
+// cf uses the D1 ID and defaults to remote access. Apply forward migrations
+// only to this reference Worker’s reviewed database, after the dry run.
+run([
+  "cf",
+  "d1",
+  "migrations",
+  "apply",
+  db.database_id,
+  "--dir",
+  db.migrations_dir,
+  "--mode",
+  "production",
+]);
+unchanged();
+run(["cf", "deploy", "--no-provision", "--mode", "production"]);
 
 let verified = false;
 for (let attempt = 0; attempt < 12; attempt++) {

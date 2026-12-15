@@ -4,11 +4,13 @@ Linkarooie publishes a small creator profile and curated collection: write links
 
 [Development commands and checked source ownership](ENGINEERING.md).
 
-`pnpm install --frozen-lockfile; pnpm check; pnpm dev`. Deployment: provision isolated D1, apply `migrations/0001.sql`, set `OWNER_API_TOKEN` with Wrangler secret input, then `pnpm deploy`. No GitHub Actions. Secrets never belong in source.
+This repository runs [the fictional Creator Hub profile](https://creator-hub.loftwah.com/). It has its own Worker and database. The provider binding points to the [paired reference Guestbook](https://creator-hub-guestbook.loftwah.com/). The manifest identifies the upstream app source.
+
+Run `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm dev` for local development. Use fictional fixtures only. Run `pnpm run deploy` from clean, reviewed, pushed main for an authorised release. This checks the build and applies pending forward migrations to the profile database. It never runs Guestbook migrations. Keep credentials out of the repository.
 
 Versioned app contract: `app.manifest.json`. Linkarooie **consumes** Guestbook’s contract-1 `/api/items` and `/api/items/:id` provider API. It checks current public approval each time a linked moment is resolved. Here / there owns the media and moderation; this repository owns the curated cards and profile, and grants no provider moderation rights. A downloaded public copy cannot be recalled.
 
-Owner entry is `/owner`. This instance sets `OWNER_STUDIO_URL` to its existing Cloudflare-protected Composer editor, selecting this app. The redirect creates no app session and grants no API permission. Independent installations omit that optional variable and retain the local runtime-credential studio. Public registration is not added. Public browsing works without Composer. The studio is owner-only; photos are uploaded and moderated in Guestbook. No anonymous multi-tenant promise is added. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
+Owner entry is `/owner`. The reference profile uses the local runtime-credential studio. An external owner editor, when configured, still requires its own sign-in. Public registration is not added. Public browsing works without Composer. The studio is owner-only; photos are uploaded and moderated in Guestbook. No anonymous multi-tenant promise is added. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
 
 ![Current Loftwah public screen](docs/images/public-profile-20261018.png)
 
