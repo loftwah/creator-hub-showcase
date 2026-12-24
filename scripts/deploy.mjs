@@ -3,6 +3,17 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
+const started = performance.now();
+const offset = Date.now() - Date.parse(process.env.FIRST_EDIT_UTC ?? "");
+const stages = {};
+let step = "preflight",
+  last = started;
+function stage(name) {
+  const now = performance.now();
+  stages[step] = Math.round(now - last);
+  last = now;
+  step = name;
+}
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 if (git(["status", "--porcelain"]))
   throw new Error("Commit reviewed source before release");
@@ -13,6 +24,24 @@ if (
   throw new Error("Production requires exact reviewed pushed main");
 // Bind verification and upload to this candidate, never a newly read post-build SHA.
 const sha = git(["rev-parse", "HEAD"]);
+process.on("exit", (code) => {
+  const phase = step;
+  stage("exit");
+  const guardMs = Math.round(last - started);
+  const elapsedMs =
+    Number.isFinite(offset) && offset >= 0 ? offset + guardMs : null;
+  console.error(
+    JSON.stringify({
+      sha,
+      phase,
+      stages,
+      guardMs,
+      elapsedMs,
+      verified: code === 0 && phase === "verified",
+      withinBudget: elapsedMs === null ? null : elapsedMs <= 120000,
+    }),
+  );
+});
 const root = realpathSync(".");
 const remote = git(["remote", "get-url", "origin"]);
 const targetConfig = readFileSync("wrangler.jsonc");
@@ -87,12 +116,16 @@ const run = (args) =>
     },
   });
 unchanged();
+stage("checks");
 run(["check"]);
 unchanged();
-run(["build"]);
+// check just verified types and the emitted files against this exact tree.
+stage("bundle");
+run(["cf", "deploy", "--mode", "production", "--no-provision", "--dry-run"]);
 unchanged();
 // cf uses the D1 ID and defaults to remote access. Apply forward migrations
 // only to this reference Worker’s reviewed database, after the dry run.
+stage("migrations");
 run([
   "cf",
   "d1",
@@ -105,8 +138,10 @@ run([
   "production",
 ]);
 unchanged();
+stage("upload");
 run(["cf", "deploy", "--no-provision", "--mode", "production"]);
 
+stage("identity");
 let verified = false;
 for (let attempt = 0; attempt < 12; attempt++) {
   try {
@@ -126,6 +161,7 @@ for (let attempt = 0; attempt < 12; attempt++) {
 if (!verified) throw new Error("Live source identity did not converge");
 // Assets can briefly 404 while a new deployment propagates to the edge. Retry the
 // sharing probe so a slow asset upload cannot look like a broken social card.
+stage("sharing");
 let sharingVerified = false;
 for (let attempt = 0; attempt < 8; attempt++) {
   try {
@@ -139,3 +175,4 @@ for (let attempt = 0; attempt < 8; attempt++) {
 }
 if (!sharingVerified) throw new Error("Live sharing card did not converge");
 console.log("Verified live showcase " + sha);
+stage("verified");

@@ -76,7 +76,7 @@ import {appendFileSync,writeFileSync} from 'node:fs';
 const git=args=>execFileSync('git',args,{stdio:'ignore'});
 const action=process.env.RELEASE_FIXTURE_ACTION;
 if(process.argv[2]==='check') { console.log('fixture:check'); process.exit(0); }
-if(process.argv[2]==='build') {
+if(process.argv.slice(2).join(' ')==='cf deploy --mode production --no-provision --dry-run') {
   console.log('fixture:build');
   if(action==='source') appendFileSync('worker.ts','// Changed during build.\\n');
   if(action==='hidden-cf') { git(['update-index','--assume-unchanged','cloudflare.config.ts']); appendFileSync('cloudflare.config.ts',' '); }
@@ -218,6 +218,9 @@ test("unchanged reviewed source reaches only the fictional upload boundary with 
   const result = releaseFixture("");
   assert.match(result.stdout, /fixture:check\nfixture:build/);
   assert.match(result.stderr, /FICTIONAL_UPLOAD_BOUNDARY/);
+  assert.match(result.stderr, /"phase":"upload"/);
+  assert.match(result.stderr, /"verified":false/);
+  assert.match(result.stderr, /"elapsedMs":null/);
   assert.match(result.stdout, /fixture:check\nfixture:build\nfixture:migrate/);
   assert.deepEqual(result.migrated, migrationArgs);
   assert.deepEqual(result.uploaded, {

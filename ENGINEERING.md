@@ -41,3 +41,9 @@ Profile-card adoption is authored in `src/share-card.ts`; `src/browser/share-car
 - `pnpm build` includes `cf deploy --mode production --no-provision --dry-run`. Test the two Guestbook links, featured picks, theme persistence and withdrawal of a fictional approved item in isolated storage.
 
 The release uses the profile database ID and `--dir migrations`. cf defaults to remote data operations. Keep remote migrations inside the guard. If a rollback is needed, restore the reviewed code with the existing bindings and preserve all database contents, history and credentials. Composer records reference revisions separately.
+
+## Routine releases
+
+Keep the original first edit timestamp in UTC through review, integration and any retry. Set `FIRST_EDIT_UTC` to that ISO timestamp for `pnpm run deploy`. The final log line separates check, bundle, migration, upload, exact identity and sharing times in milliseconds. An absent or future timestamp leaves elapsed time unknown. After the guard, exercise the changed journey on the reference host. Include that action in the 120 seconds and report any overrun on the owning issue under [Composer #624](https://github.com/loftwah/app-composer/issues/624).
+
+The guard runs the same production dry run as `pnpm build` after `pnpm check` verifies the types and generated files. The source comparison between those steps prevents reuse after a change. Standalone builds still run their own type check.
